@@ -42,13 +42,13 @@ def build_request(name: str,
     ...     build_request, product, toar_tool, reproject_tool, tile_tool)
     ...
     >>> products = [
-    ...     product(['20170614_113217_3163208_RapidEye-5'],
-    ...             'analytic', 'REOrthoTile')])
+    ...     product(['20200925_161029_69_2223'],
+    ...             'analytic_udm2', 'PSScene')
     ... ]
     ...
     >>> tools = [
     ...     toar_tool(scale_factor=10000),
-    ...     reproject_tool(projection='WSG84', kernel='cubic'),
+    ...     reproject_tool(projection='EPSG:4326', kernel='cubic'),
     ...     tile_tool(1232, origin_x=-180, origin_y=-90,
     ...               pixel_size=0.000027056277056,
     ...               name_template='C1232_30_30_{tilex:04d}_{tiley:04d}')
