@@ -15,6 +15,7 @@
 """Manage data for requests and responses."""
 import logging
 import mimetypes
+import os
 from pathlib import Path
 import random
 import re
@@ -114,6 +115,12 @@ class StreamingBody:
                     overwrite: bool = True,
                     progress_bar: bool = True):
         """Write the body to a file.
+
+        The body is written to a temporary file next to `filename`, with
+        '.part' added to its name, which is renamed once the download is
+        complete. This way, an interrupted download never leaves an incomplete
+        file at `filename`.
+
         Parameters:
             filename: Name to assign to downloaded file.
             overwrite: Overwrite any existing files.
@@ -142,9 +149,14 @@ class StreamingBody:
 
         unit = 1024 * 1024
 
-        mode = 'wb' if overwrite else 'xb'
+        filename = Path(filename)
+        if filename.exists() and not overwrite:
+            LOGGER.info(f'File {filename} exists, not overwriting')
+            return
+
+        part_filename = filename.with_name(filename.name + '.part')
         try:
-            with open(filename, mode) as fp:
+            with open(part_filename, 'wb') as fp:
                 _log = _LOG(self.size,
                             16 * unit,
                             filename,
@@ -162,8 +174,10 @@ class StreamingBody:
                         _log.update(new)
                         progress.update(new - previous)
                         previous = new
-        except FileExistsError:
-            LOGGER.info(f'File {filename} exists, not overwriting')
+            os.replace(part_filename, filename)
+        finally:
+            # only still there if the download did not complete
+            part_filename.unlink(missing_ok=True)
 
 
 def _get_filename_from_headers(headers):
