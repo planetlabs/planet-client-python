@@ -146,6 +146,51 @@ async def test_StreamingBody_write_img(tmpdir, open_test_img):
 
     assert os.path.isfile(filename)
     assert os.stat(filename).st_size == 527
+    assert os.listdir(tmpdir) == ['test.tif']
+
+
+def _streaming_body(chunks, error=None):
+
+    async def _aiter_bytes():
+        for chunk in chunks:
+            yield chunk
+        if error:
+            raise error
+
+    r = MagicMock(name='response')
+    r.aiter_bytes = _aiter_bytes
+    r.num_bytes_downloaded = 0
+    r.headers = {'Content-Length': '8'}
+    return models.StreamingBody(r)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('overwrite', [True, False])
+async def test_StreamingBody_write_interrupted(tmp_path, overwrite):
+    """An interrupted download can be repeated to get the complete file."""
+    filename = tmp_path / 'test.tif'
+
+    body = _streaming_body([b'1234'], error=ConnectionError('interrupted'))
+    with pytest.raises(ConnectionError):
+        await body.write(filename, overwrite=overwrite, progress_bar=False)
+    assert list(tmp_path.iterdir()) == []
+
+    body = _streaming_body([b'1234', b'5678'])
+    await body.write(filename, overwrite=overwrite, progress_bar=False)
+    assert filename.read_bytes() == b'12345678'
+
+
+@pytest.mark.anyio
+async def test_StreamingBody_write_interrupted_overwrite(tmp_path):
+    """An interrupted download leaves the existing file as it was."""
+    filename = tmp_path / 'test.tif'
+    filename.write_bytes(b'existing')
+
+    body = _streaming_body([b'1234'], error=ConnectionError('interrupted'))
+    with pytest.raises(ConnectionError):
+        await body.write(filename, overwrite=True, progress_bar=False)
+    assert filename.read_bytes() == b'existing'
+    assert list(tmp_path.iterdir()) == [filename]
 
 
 @pytest.mark.anyio
